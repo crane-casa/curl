@@ -392,16 +392,18 @@ pub fn build(b: *std.Build) !void {
         }
     }
 
+    // Brotli comes from the system (-fsys=brotli) or from the project that
+    // builds this package, never from a package of this one's: the one it
+    // named, github.com/hexops/brotli, is gone (404), so `zig build
+    // --fetch=all` failed in every project that depends on this package,
+    // though none fetched it (zig-whatwg/crane GitHub #230). A project that
+    // links its own Brotli leaves -Dbrotli off and defines HAVE_BROTLI
+    // itself, as Crane does.
     if (use_brotli) {
         if (b.systemIntegrationOption("brotli", .{})) {
             curl.root_module.linkSystemLibrary("brotli", .{});
         } else {
-            if (b.lazyDependency("brotli", .{
-                .target = target,
-                .optimize = optimize,
-            })) |dependency| {
-                curl.root_module.linkLibrary(dependency.artifact("brotli"));
-            }
+            curl.step.dependOn(&b.addFail("curl: -Dbrotli needs the system's brotli (-fsys=brotli): this package bundles none").step);
         }
     }
 

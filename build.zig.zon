@@ -13,11 +13,6 @@
             .hash = "zstd-1.5.7-1-KEItkAMwAAD6OKY3m0OOmXG7aL-aLUfrDqbP5J5oYapU",
             .lazy = true,
         },
-        .brotli = .{
-            .url = "git+https://github.com/hexops/brotli#10961426f03016e273f4f4653eae907e9e2339b6",
-            .hash = "N-V-__8AAKgyIgAxeJp8Y2TC-ZFkwRg2Ybtf6RStczbMIkA5",
-            .lazy = true,
-        },
         .openssl = .{
             .url = "git+https://github.com/allyourcodebase/openssl.git#0ac677650d43eadf669067d050992118b13338d2",
             .hash = "openssl-3.3.2-TC9C3Ze3ZABaKR5hc8KRnRPhTClKrKQKqTnXTUYkvmSR",
