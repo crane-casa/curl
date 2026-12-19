@@ -751,17 +751,38 @@ CURLcode Curl_conn_cf_adjust_pollset(struct Curl_cfilter *cf,
   return result;
 }
 
+static bool conn_shutdown_started(struct connectdata *conn, int sockindex)
+{
+  struct curltime *pt = &conn->shutdown.start[sockindex];
+  return (pt->tv_sec > 0) || (pt->tv_usec > 0);
+}
+
 CURLcode Curl_conn_adjust_pollset(struct Curl_easy *data,
                                   struct connectdata *conn,
                                   struct easy_pollset *ps)
 {
   CURLcode result = CURLE_OK;
+  /* the transfer's own interest, before any filter chain added sockets */
+  bool xfer_wants = !!ps->n;
   int i;
 
   DEBUGASSERT(data);
   DEBUGASSERT(conn);
+  /* During connect time, connection filters may add sockets to the pollset
+   * even when the transfer neither wants to send nor receive. And those
+   * sockets, when having events, are served. The same applies to a
+   * filter chain whose shutdown has started.
+   * Once a filter chain is connected however and before its shutdown
+   * starts, a transfer that neither wants to send nor receive
+   * will never call the connection filters. Any sockets added by the filters
+   * will not change state and POLLIN/POLLOUT events will trigger forever,
+   * making us busy loop. See #21671.
+   * Gate each filter chain on its own state, so that one chain being in
+   * connect or shutdown does not add poll events for the other. */
   for(i = 0; (i < 2) && !result; ++i) {
-    result = Curl_conn_cf_adjust_pollset(conn->cfilter[i], data, ps);
+    struct Curl_cfilter *cf = conn->cfilter[i];
+    if(cf && (xfer_wants || !cf->connected || conn_shutdown_started(conn, i)))
+      result = Curl_conn_cf_adjust_pollset(cf, data, ps);
   }
   return result;
 }
