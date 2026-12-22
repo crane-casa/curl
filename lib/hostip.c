@@ -1504,6 +1504,13 @@ CURLcode Curl_resolv_check(struct Curl_easy *data,
     infof(data, "Hostname '%s' was found in DNS cache",
           data->state.async.hostname);
     Curl_async_shutdown(data);
+    if(!(*dns)->addr) {
+      /* a negative entry: the lookup "someone else" made failed, and there is
+         no address to connect to */
+      infof(data, "Negative DNS entry");
+      Curl_resolv_unlink(data, dns);
+      return Curl_resolver_error(data, NULL);
+    }
     data->state.async.dns = *dns;
     data->state.async.done = TRUE;
     return CURLE_OK;
