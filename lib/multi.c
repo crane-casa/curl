@@ -2101,6 +2101,7 @@ static CURLMcode state_do(struct Curl_easy *data,
 {
   CURLMcode mresult = CURLM_OK;
   CURLcode result = CURLE_OK;
+  data->state.sock_sent_before = data->conn->sock_sent;
   if(data->set.fprereq) {
     int prereq_rc;
 

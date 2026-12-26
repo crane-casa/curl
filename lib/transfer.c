@@ -626,24 +626,8 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
      !(conn->handler->protocol & (PROTO_FAMILY_HTTP | CURLPROTO_RTSP)))
     return CURLE_OK;
 
-  if(conn->bits.reuse &&
-     (data->req.bytecount + data->req.headerbytecount == 0) &&
-     ((!data->req.no_body && !data->req.done) ||
-      (conn->handler->protocol & PROTO_FAMILY_HTTP))
-#ifndef CURL_DISABLE_RTSP
-     && (data->set.rtspreq != RTSPREQ_RECEIVE)
-#endif
-    )
-    /* We got no data, we attempted to reuse a connection. For HTTP this
-       can be a retry so we try again regardless if we expected a body.
-       For other protocols we only try again only if we expected a body.
-
-       This might happen if the connection was left alive when we were
-       done using it before, but that was closed when we wanted to read from
-       it again. Bad luck. Retry the same request on a fresh connect! */
-    retry = TRUE;
-  else if(data->state.refused_stream &&
-          (data->req.bytecount + data->req.headerbytecount == 0)) {
+  if(data->state.refused_stream &&
+     (data->req.bytecount + data->req.headerbytecount == 0)) {
     /* This was sent on a refused stream, safe to rerun. A refused stream
        error can typically only happen on HTTP/2 level if the stream is safe
        to issue again, but the nghttp2 API can deliver the message to other
@@ -652,6 +636,35 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
     infof(data, "REFUSED_STREAM, retrying a fresh connect");
     data->state.refused_stream = FALSE; /* clear again */
     retry = TRUE;
+  }
+  else if(conn->bits.reuse &&
+          (data->req.bytecount + data->req.headerbytecount == 0) &&
+          ((!data->req.no_body && !data->req.done) ||
+           (conn->handler->protocol & PROTO_FAMILY_HTTP))
+#ifndef CURL_DISABLE_RTSP
+          && (data->set.rtspreq != RTSPREQ_RECEIVE)
+#endif
+    ) {
+    /* We got no data, we attempted to reuse a connection. For HTTP this
+       can be a retry so we try again regardless if we expected a body.
+       For other protocols we only try again only if we expected a body.
+
+       This might happen if the connection was left alive when we were
+       done using it before, but that was closed when we wanted to read from
+       it again. Bad luck. Retry the same request on a fresh connect! */
+    retry = TRUE;
+    if(data->set.fresend) {
+      /* Or the server had read the request: the application knows whether
+         it may go out twice. */
+      Curl_set_in_callback(data, TRUE);
+      retry = !!data->set.fresend(data->set.prereq_userp,
+                                  conn->sock[FIRSTSOCKET],
+                                  conn->sock_sent -
+                                  data->state.sock_sent_before);
+      Curl_set_in_callback(data, FALSE);
+      if(!retry)
+        infof(data, "Connection died, not sending the request again");
+    }
   }
   if(retry) {
 #define CONN_MAX_RETRIES 5

@@ -494,6 +494,14 @@ typedef int (*curl_debug_callback)
         size_t size,       /* size of the data pointed to */
         void *userptr);    /* whatever the user please */
 
+/* This is the CURLOPT_RESENDFUNCTION callback prototype. `sock` is the socket
+   of the connection that has ended, still open and libcurl's, and `given` how
+   many bytes libcurl has given to it since the request began: the request's,
+   and those of others on the same connection. Zero: nothing of the request
+   has left. It returns non-zero for the request to be sent again. */
+typedef int (*curl_resend_callback)(void *clientp, curl_socket_t sock,
+                                    curl_off_t given);
+
 /* This is the CURLOPT_PREREQFUNCTION callback prototype. */
 typedef int (*curl_prereq_callback)(void *clientp,
                                     char *conn_primary_ip,
@@ -2286,6 +2294,15 @@ typedef enum {
      the connection with that code. (Numbers 335-339 are left for other
      Crane fork options.) */
   CURLOPT(CURLOPT_SSL_FUNCTION, CURLOPTTYPE_FUNCTIONPOINT, 340),
+
+  /* Set the function that says whether a request may go out a second time; it
+     must match the curl_resend_callback prototype. libcurl calls it when the
+     connection of a request has ended, one that had been used before, and
+     nothing of a response has come: the server may have closed it before the
+     request came, or may have acted on the request. Without this function
+     libcurl sends every such request again. Its first argument is the
+     CURLOPT_PREREQDATA pointer. */
+  CURLOPT(CURLOPT_RESENDFUNCTION, CURLOPTTYPE_FUNCTIONPOINT, 341),
 
   CURLOPT_LASTENTRY /* the last unused */
 } CURLoption;

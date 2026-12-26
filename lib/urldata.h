@@ -643,6 +643,7 @@ struct connectdata {
   /* A connection can have one or two sockets and connection filters.
    * The protocol using the 2nd one is FTP for CONTROL+DATA sockets */
   curl_socket_t sock[2];
+  curl_off_t sock_sent; /* bytes that sock[FIRSTSOCKET] has been given */
   struct Curl_cfilter *cfilter[2]; /* connection filters */
   Curl_recv *recv[2];
   Curl_send *send[2];
@@ -1080,6 +1081,8 @@ struct UrlState {
 #ifndef CURL_DISABLE_HTTP
   struct http_negotiation http_neg;
 #endif
+  curl_off_t sock_sent_before; /* the connection's sock_sent as the request
+                                  began */
   unsigned short followlocation; /* redirect counter */
   unsigned char retrycount; /* number of retries on a new connection, up to
                                CONN_MAX_RETRIES */
@@ -1324,6 +1327,7 @@ struct UserDefined {
                                              socket */
   void *closesocket_client;
   curl_prereq_callback fprereq; /* pre-initial request callback */
+  curl_resend_callback fresend; /* whether a request may go out again */
   void *prereq_userp; /* pre-initial request user data */
 
   void *seek_client;    /* pointer to pass to the seek callback */

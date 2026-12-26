@@ -1495,6 +1495,9 @@ static CURLcode cf_socket_send(struct Curl_cfilter *cf, struct Curl_easy *data,
     }
   }
 
+  if(!result && (cf->sockindex == FIRSTSOCKET))
+    cf->conn->sock_sent += (curl_off_t)*pnwritten;
+
 #ifdef USE_WINSOCK
   if(!result)
     win_update_sndbuf_size(data, ctx);

@@ -2853,6 +2853,12 @@ static CURLcode setopt_func(struct Curl_easy *data, CURLoption option,
   case CURLOPT_PREREQFUNCTION:
     s->fprereq = va_arg(param, curl_prereq_callback);
     break;
+  case CURLOPT_RESENDFUNCTION:
+    /*
+     * Set the function that says whether a request may be sent again
+     */
+    s->fresend = va_arg(param, curl_resend_callback);
+    break;
   default:
     return CURLE_UNKNOWN_OPTION;
   }
