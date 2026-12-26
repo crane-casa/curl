@@ -1585,7 +1585,7 @@ CURLcode Curl_http_done(struct Curl_easy *data,
 
   if(!premature && /* this check is pointless when DONE is called before the
                       entire operation is complete */
-     !conn->bits.retry &&
+     !data->req.retry &&
      !data->set.connect_only &&
      (data->req.bytecount +
       data->req.headerbytecount -

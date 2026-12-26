@@ -367,8 +367,6 @@ struct ConnectBits {
                    supposed to be called, after ->curl_do() */
   BIT(protoconnstart);/* the protocol layer has STARTED its operation after
                          the TCP layer connect */
-  BIT(retry);         /* this connection is about to get closed and then
-                         re-attempted at another connection. */
 #ifndef CURL_DISABLE_FTP
   BIT(ftp_use_epsv);  /* As set with CURLOPT_FTP_USE_EPSV, but if we find out
                          EPSV does not work we disable it for the forthcoming

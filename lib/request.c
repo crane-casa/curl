@@ -54,6 +54,7 @@ CURLcode Curl_req_soft_reset(struct SingleRequest *req,
   req->eos_sent = FALSE;
   req->ignorebody = FALSE;
   req->shutdown = FALSE;
+  req->retry = FALSE;
   req->bytecount = 0;
   req->writebytecount = 0;
   req->header = FALSE;
@@ -160,6 +161,7 @@ void Curl_req_hard_reset(struct SingleRequest *req, struct Curl_easy *data)
   req->no_body = data->set.opt_no_body;
   req->authneg = FALSE;
   req->shutdown = FALSE;
+  req->retry = FALSE;
 }
 
 void Curl_req_free(struct SingleRequest *req, struct Curl_easy *data)

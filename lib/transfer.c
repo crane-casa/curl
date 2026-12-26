@@ -668,11 +668,11 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
       return CURLE_OUT_OF_MEMORY;
 
     connclose(conn, "retry"); /* close this connection */
-    conn->bits.retry = TRUE; /* mark this as a connection we are about
-                                to retry. Marking it this way should
-                                prevent i.e HTTP transfers to return
-                                error just because nothing has been
-                                transferred! */
+    data->req.retry = TRUE; /* mark this as a request we are about to retry.
+                               Marking it this way should prevent i.e HTTP
+                               transfers to return error just because nothing
+                               has been transferred! Another request of the
+                               same connection may well not be retried. */
     Curl_creader_set_rewind(data, TRUE);
   }
   return CURLE_OK;
