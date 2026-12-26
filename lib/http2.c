@@ -2315,10 +2315,11 @@ static CURLcode cf_h2_recv(struct Curl_cfilter *cf, struct Curl_easy *data,
 out:
   r2 = h2_progress_egress(cf, data);
   if(r2 == CURLE_AGAIN) {
-    /* pending data to send, need to be called again. Ideally, we
-     * monitor the socket for POLLOUT, but when not SENDING
-     * any more, we force processing of the transfer. */
-    if(!CURL_WANT_SEND(data))
+    /* pending data to send, need to be called again. For a transfer that
+     * waits for its response, cf_h2_adjust_pollset() monitors the socket
+     * for POLLOUT, too. We force processing of a transfer that waits for
+     * nothing only: it would never end while the socket is full. */
+    if(!CURL_WANT_SEND(data) && !CURL_WANT_RECV(data))
       Curl_multi_mark_dirty(data);
   }
   else if(r2) {
