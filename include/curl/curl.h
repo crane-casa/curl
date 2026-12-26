@@ -3140,6 +3140,22 @@ CURL_EXTERN CURLSHcode curl_share_setopt(CURLSH *share, CURLSHoption option,
                                          ...);
 CURL_EXTERN CURLSHcode curl_share_cleanup(CURLSH *share);
 
+/*
+ * NAME curl_share_trim()
+ *
+ * DESCRIPTION
+ *
+ * Closes connections that the share keeps and no transfer uses: the ones that
+ * have not been used for `max_idle_ms`, and of the others those used the
+ * longest ago, while there are more than `max_conns`. Says how many there are
+ * after that, those in use counted, and after how long (in milliseconds) the
+ * next one will have been idle for `max_idle_ms`, or -1 when there is none.
+ * For any thread, also while transfers use the share.
+ */
+CURL_EXTERN CURLSHcode curl_share_trim(CURLSH *share, long max_idle_ms,
+                                       size_t max_conns, size_t *conns,
+                                       long *next_ms);
+
 /****************************************************************************
  * Structures for querying information about the curl library at runtime.
  */

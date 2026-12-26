@@ -219,6 +219,31 @@ CURLSHcode curl_share_setopt(CURLSH *sh, CURLSHoption option, ...)
   return res;
 }
 
+CURLSHcode curl_share_trim(CURLSH *sh, long max_idle_ms, size_t max_conns,
+                           size_t *conns, long *next_ms)
+{
+  struct Curl_share *share = sh;
+  timediff_t next = -1;
+
+  if(!GOOD_SHARE_HANDLE(share))
+    return CURLSHE_INVALID;
+  if((max_idle_ms < 0) || !conns || !next_ms)
+    return CURLSHE_BAD_OPTION;
+
+  *conns = 0;
+  if(share->specifier & (1 << CURL_LOCK_DATA_CONNECT)) {
+    if(share->lockfunc)
+      share->lockfunc(share->admin, CURL_LOCK_DATA_CONNECT,
+                      CURL_LOCK_ACCESS_SINGLE, share->clientdata);
+    *conns = Curl_cpool_trim(&share->cpool, max_idle_ms, max_conns, &next);
+    if(share->unlockfunc)
+      share->unlockfunc(share->admin, CURL_LOCK_DATA_CONNECT,
+                        share->clientdata);
+  }
+  *next_ms = (next > LONG_MAX) ? LONG_MAX : (long)next;
+  return CURLSHE_OK;
+}
+
 CURLSHcode curl_share_cleanup(CURLSH *sh)
 {
   struct Curl_share *share = sh;

@@ -880,6 +880,36 @@ void Curl_cpool_nw_changed(struct Curl_easy *data)
   }
 }
 
+size_t Curl_cpool_trim(struct cpool *cpool, timediff_t max_idle_ms,
+                       size_t max_conns, timediff_t *pnext_ms)
+{
+  struct Curl_easy *idata = cpool->idata;
+  const struct curltime *pnow = Curl_pgrs_now(idata);
+  struct connectdata *conn;
+  SIGPIPE_VARIABLE(pipe_st);
+
+  *pnext_ms = -1;
+  DEBUGASSERT(!cpool->locked);
+  cpool->locked = TRUE;
+  sigpipe_init(&pipe_st);
+  sigpipe_apply(idata, &pipe_st);
+  while((conn = cpool_get_oldest_idle(cpool, pnow)) != NULL) {
+    timediff_t left_ms = max_idle_ms -
+                         curlx_ptimediff_ms(pnow, &conn->lastused);
+    if((left_ms > 0) && (cpool->num_conn <= max_conns)) {
+      *pnext_ms = left_ms;
+      break;
+    }
+    CURL_TRC_M(idata, "[CPOOL] trim connection %" FMT_OFF_T,
+               conn->connection_id);
+    cpool_remove_conn(cpool, conn);
+    cpool_discard_conn(cpool, idata, conn, FALSE);
+  }
+  sigpipe_restore(&pipe_st);
+  cpool->locked = FALSE;
+  return cpool->num_conn;
+}
+
 #if 0
 /* Useful for debugging the connection pool */
 void Curl_cpool_print(struct cpool *cpool)

@@ -82,6 +82,7 @@ curl_share_cleanup
 curl_share_init
 curl_share_setopt
 curl_share_strerror
+curl_share_trim
 curl_slist_append
 curl_slist_free_all
 curl_strequal

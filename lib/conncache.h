@@ -164,4 +164,16 @@ void Curl_cpool_do_locked(struct Curl_easy *data,
 /* Close all unused connections, prevent reuse of existing ones. */
 void Curl_cpool_nw_changed(struct Curl_easy *data);
 
+/**
+ * Close connections of the pool that no transfer uses: the ones that have not
+ * been used for `max_idle_ms`, and of the others those used the longest ago,
+ * while the pool has more than `max_conns`. For the pool of a share, whose
+ * lock the caller holds.
+ * @return how many connections the pool has after that, and in `pnext_ms`
+ *         after how long the next one will have been idle for `max_idle_ms`,
+ *         -1 when all are in use.
+ */
+size_t Curl_cpool_trim(struct cpool *cpool, timediff_t max_idle_ms,
+                       size_t max_conns, timediff_t *pnext_ms);
+
 #endif /* HEADER_CURL_CONNCACHE_H */
