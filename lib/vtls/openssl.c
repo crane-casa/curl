@@ -5151,6 +5151,8 @@ static CURLcode ossl_recv(struct Curl_cfilter *cf,
   struct ssl_connect_data *connssl = cf->ctx;
   struct ossl_ctx *octx = (struct ossl_ctx *)connssl->backend;
   CURLcode result = CURLE_OK;
+  /* what a blocked SSL_write() on this connection waits for */
+  int io_need = connssl->io_need;
   int nread;
 
   (void)data;
@@ -5180,7 +5182,12 @@ static CURLcode ossl_recv(struct Curl_cfilter *cf,
         CURL_TRC_CF(data, cf, "TLS close_notify");
       break;
     case SSL_ERROR_WANT_READ:
-      connssl->io_need = CURL_SSL_IO_NEED_RECV;
+      /* There is nothing to read, and the transfer that reads polls the
+       * socket for that by itself, as one that writes does in ossl_send().
+       * `io_need` holds for every transfer on the connection: set here, it
+       * would keep an upload next to this one from being polled for
+       * sending. Only a blocked SSL_write() needs it, and still does. */
+      connssl->io_need = io_need & CURL_SSL_IO_NEED_RECV;
       result = CURLE_AGAIN;
       goto out;
     case SSL_ERROR_WANT_WRITE:
