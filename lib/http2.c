@@ -813,26 +813,27 @@ static bool http2_connisalive(struct Curl_cfilter *cf, struct Curl_easy *data,
   if(*input_pending) {
     /* This happens before we have sent off a request and the connection is
        not in use by any other transfer, there should not be any data here,
-       only "protocol frames" */
+       only "protocol frames" - and the end of the connection, which a server
+       need not announce with a GOAWAY. So read on until there is no more. */
     CURLcode result;
     size_t nread;
+    int rounds;
 
     *input_pending = FALSE;
-    result = Curl_cf_recv_bufq(cf->next, data, &ctx->inbufq, 0, &nread);
-    if(!result) {
-      CURL_TRC_CF(data, cf, "%zu bytes stray data read before trying "
-                  "h2 connection", nread);
-      result = h2_process_pending_input(cf, data);
-      if(result)
-        /* immediate error, considered dead */
+    for(rounds = 0; alive && (rounds < 10); rounds++) {
+      result = Curl_cf_recv_bufq(cf->next, data, &ctx->inbufq, 0, &nread);
+      if(result == CURLE_AGAIN)
+        break;
+      if(result || !nread)
+        /* the read failed or the server has closed: dead */
         alive = FALSE;
       else {
-        alive = !should_close_session(ctx);
+        CURL_TRC_CF(data, cf, "%zu bytes stray data read before trying "
+                    "h2 connection", nread);
+        /* an immediate error is considered dead, too */
+        alive = !h2_process_pending_input(cf, data) &&
+                !should_close_session(ctx);
       }
-    }
-    else if(result != CURLE_AGAIN) {
-      /* the read failed so let's say this is dead anyway */
-      alive = FALSE;
     }
   }
 
@@ -2102,6 +2103,12 @@ static CURLcode h2_progress_egress(struct Curl_cfilter *cf,
   struct h2_stream_ctx *stream = H2_STREAM_CTX(ctx, data);
   int rv = 0;
 
+  if(ctx->conn_closed)
+    /* The server has ended the connection: nobody reads what is left to
+     * send. A failure to send it is no transfer's error: each finds out for
+     * itself, in stream_recv(), what the end means to it. */
+    return CURLE_OK;
+
   if(stream && stream->id > 0 &&
      ((sweight_wanted(data) != sweight_in_effect(data)) ||
       (data->set.priority.exclusive != data->state.priority.exclusive) ||
@@ -2157,6 +2164,14 @@ static CURLcode stream_recv(struct Curl_cfilter *cf, struct Curl_easy *data,
   else if(stream->closed) {
     CURL_TRC_CF(data, cf, "[%d] returning CLOSE", stream->id);
     result = http2_handle_stream_close(cf, data, stream, pnread);
+  }
+  else if(ctx->conn_closed && Curl_bufq_is_empty(&ctx->inbufq) &&
+          !stream->reset &&
+          !data->req.bytecount && !data->req.headerbytecount) {
+    /* The connection has ended, and nothing of a response came: an empty
+     * response, as over HTTP/1. Curl_retry_request() looks at it next. */
+    CURL_TRC_CF(data, cf, "[%d] returning end of connection", stream->id);
+    result = CURLE_OK;
   }
   else if(stream->reset ||
           (ctx->conn_closed && Curl_bufq_is_empty(&ctx->inbufq)) ||
@@ -2221,6 +2236,8 @@ static CURLcode h2_progress_ingress(struct Curl_cfilter *cf,
       if(result != CURLE_AGAIN) {
         failf(data, "Failed receiving HTTP2 data: %d(%s)", result,
               curl_easy_strerror(result));
+        /* nothing more comes on this connection, for any transfer */
+        ctx->conn_closed = TRUE;
         return result;
       }
       break;
